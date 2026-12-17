@@ -1,0 +1,39 @@
+[Unit]
+Description=Hashwatch File Integrity Check
+Documentation=man:hashwatch(1)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/hashwatch
+ExecStart=/usr/bin/hashwatch check --db /var/lib/hashwatch/hashwatch.db $HASHWATCH_ARGS
+# Exit 0 = clean, exit 1 = filesystem changes detected (logged to journald without
+# marking the unit failed). Exit 2 = tampered baseline or runtime/I/O error (alerts).
+SuccessExitStatus=0 1
+
+# Privilege model:
+# Run as root only when monitoring root-owned paths (e.g. /etc/shadow, /root,
+# or 0700 directories). When monitoring world-readable or group-readable paths,
+# create a dedicated system user (`useradd -r -s /usr/sbin/nologin hashwatch`)
+# with read-only ACL/group access and uncomment:
+# User=hashwatch
+# Group=hashwatch
+
+# Sandboxing & hardening
+ProtectSystem=strict
+ReadOnlyPaths=/etc /usr/bin /usr/sbin
+StateDirectory=hashwatch
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+LockPersonality=yes
+RestrictRealtime=yes
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

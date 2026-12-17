@@ -1,0 +1,10 @@
+# Default configuration for hashwatch.service
+# Install this file to /etc/default/hashwatch
+
+# Extra arguments appended to `hashwatch check --db /var/lib/hashwatch/hashwatch.db`.
+# Customize exclude globs or thread counts here without editing the systemd unit.
+#
+# Examples:
+#   HASHWATCH_ARGS="--exclude *.log --exclude /etc/mtab --threads 2"
+#   HASHWATCH_ARGS="--exclude /etc/ld.so.cache --exclude *.tmp"
+HASHWATCH_ARGS=""

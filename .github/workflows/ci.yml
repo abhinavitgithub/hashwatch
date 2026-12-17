@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust fmt, clippy, and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace tests
+        run: cargo test --workspace
+
+  python:
+    name: Python bindings (maturin + pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bindings/python
+
+      - name: Install maturin and pytest
+        run: python -m pip install --upgrade pip maturin pytest
+
+      - name: Clippy check Python bindings
+        run: cargo clippy --manifest-path bindings/python/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build wheel and run pytest
+        working-directory: bindings/python
+        run: |
+          maturin build --release
+          python -m pip install --force-reinstall target/wheels/*.whl
+          pytest -v
+
+  c-example:
+    name: C FFI header, compile, and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build hashwatch-core with cbindgen
+        run: cargo build --release -p hashwatch-core --features cbindgen
+
+      - name: Compile and run C example
+        working-directory: examples/c
+        run: |
+          make
+          ./main ../../crates/hashwatch-core/src
+
+  debian:
+    name: Debian package build and lintian
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Debian packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debhelper devscripts lintian
+
+      - name: Prepare vendored offline source tarball
+        run: |
+          VERSION=$(dpkg-parsechangelog -S Version | sed 's/-.*//')
+          cargo vendor
+          mkdir -p .cargo
+          cat <<'EOF' > .cargo/config.toml
+          [source.crates-io]
+          replace-with = "vendored-sources"
+
+          [source.vendored-sources]
+          directory = "vendor"
+          EOF
+          tar --exclude='./.git' --exclude='./debian' --exclude='./target' \
+            -czf "../hashwatch_${VERSION}.orig.tar.gz" .
+          chmod +x debian/rules
+
+      - name: Build .deb package
+        run: dpkg-buildpackage -us -uc
+
+      - name: Verify package contents and run lintian
+        run: |
+          dpkg-deb -c ../hashwatch_*.deb
+          lintian --no-tag-display-limit --fail-on error ../hashwatch_*.deb

@@ -1,0 +1,17 @@
+Source: hashwatch
+Section: admin
+Priority: optional
+Maintainer: Abhinav Shukla <abhinavshuklaabhi.964@gmail.com>
+Build-Depends: debhelper-compat (= 13), cargo, rustc
+Standards-Version: 4.6.2
+Homepage: https://github.com/abhinavitgithub/hashwatch
+Rules-Requires-Root: no
+
+Package: hashwatch
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Tamper-evident file integrity monitoring tool
+ hashwatch is a fast, lightweight file integrity monitoring (FIM) CLI and
+ daemon written in Rust. It scans filesystems in parallel using SHA-256,
+ stores snapshots in a tamper-evident SQLite baseline database, and integrates
+ with systemd timers and journald.

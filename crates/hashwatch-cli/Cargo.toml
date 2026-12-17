@@ -1,0 +1,20 @@
+[package]
+name = "hashwatch-cli"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "hashwatch"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+globset = "0.4"
+hashwatch-core = { path = "../hashwatch-core" }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+assert_cmd = "2"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+tempfile = "3"

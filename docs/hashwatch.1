@@ -1,0 +1,111 @@
+.TH HASHWATCH 1 "2026-12-16" "hashwatch 0.1.0" "User Commands"
+.SH NAME
+hashwatch \- tamper-evident file integrity monitoring tool
+.SH SYNOPSIS
+.B hashwatch
+[\fIOPTIONS\fR] \fBinit\fR \fIPATH\fR...
+.br
+.B hashwatch
+[\fIOPTIONS\fR] \fBcheck\fR
+.br
+.B hashwatch
+[\fIOPTIONS\fR] \fBreport\fR [\fB\-\-format\fR \fItext\fR|\fIjson\fR]
+.SH DESCRIPTION
+.B hashwatch
+scans target filesystems in parallel, records cryptographic SHA-256 digests and
+POSIX metadata in a tamper-evident SQLite baseline database, and detects added,
+deleted, modified, or permission-changed files across subsequent checks.
+.PP
+Each baseline stores a deterministic SHA-256 integrity digest over the scan
+timestamp, scanned root paths, and all file records. If any row or metadata
+entry in the database is modified externally,
+.B hashwatch
+rejects the baseline and exits with status 2.
+.SH SUBCOMMANDS
+.TP
+.B init \fIPATH\fR...
+Recursively scans the specified files or directories (without following
+symbolic links) and writes a new tamper-evident baseline to the SQLite database.
+.TP
+.B check
+Loads and verifies the baseline and scanned roots from the database, rescans
+those roots, stores the resulting diff report in the database, prints the
+detected changes, and exits 0 if clean or 1 if any changes were found.
+.TP
+.B report
+Loads and verifies the baseline database and prints the most recent diff report
+saved by
+.B check
+without performing a filesystem rescan.
+.SH OPTIONS
+.TP
+.BR \-\-exclude " " \fIGLOB\fR
+Exclude files or directories matching \fIGLOB\fR (for example \fI*.log\fR or
+\fItarget/**\fR). May be specified multiple times.
+.TP
+.BR \-\-db " " \fIPATH\fR
+Path to the SQLite baseline database. Defaults to \fI./hashwatch.db\fR, or
+\fI/var/lib/hashwatch/hashwatch.db\fR when running as effective UID 0 on Unix.
+.TP
+.BR \-\-threads " " \fIN\fR
+Number of worker threads in the Rayon pool used for parallel SHA-256 hashing.
+.TP
+.BR \-\-format " " \fItext\fR|\fIjson\fR
+Output format for \fBhashwatch report\fR (default: \fItext\fR).
+.TP
+.BR \-\-journald
+Format \fBhashwatch check\fR output and error messages with systemd journald
+priority prefixes (\fI<6>\fR Info when clean, \fI<4>\fR Warning when changes are
+detected, \fI<3>\fR Error on tampering or I/O failures). Automatically enabled
+when the \fBJOURNAL_STREAM\fR environment variable is set.
+.SH EXIT STATUS
+.TP
+.B 0
+Command succeeded; for \fBcheck\fR, no filesystem changes were detected.
+.TP
+.B 1
+For \fBcheck\fR, one or more files were added, deleted, modified, or had
+permissions/ownership changed.
+.TP
+.B 2
+Baseline integrity verification failed (tampered SQLite database), required
+metadata/report was missing, CLI arguments were invalid, or a runtime/I/O error
+occurred.
+.SH FILES
+.TP
+.I /var/lib/hashwatch/hashwatch.db
+Default SQLite baseline database path when running as root on Unix.
+.TP
+.I /etc/default/hashwatch
+Optional environment file sourced by \fBhashwatch.service\fR to set
+\fBHASHWATCH_ARGS\fR.
+.TP
+.I /etc/systemd/system/hashwatch.service
+Systemd oneshot service unit executing periodic integrity checks.
+.TP
+.I /etc/systemd/system/hashwatch.timer
+Systemd daily timer unit with randomized delay and persistence enabled.
+.SH SYSTEMD INTEGRATION
+When invoked under systemd, \fBJOURNAL_STREAM\fR is set automatically, causing
+\fBhashwatch check\fR to emit \fI<6>\fR, \fI<4>\fR, and \fI<3>\fR priority
+prefixes directly to standard output/error for \fBjournalctl \-u hashwatch\fR.
+.PP
+The supplied \fBhashwatch.service\fR sets \fISuccessExitStatus=0 1\fR so
+filesystem changes (exit code 1) are recorded as warnings without marking the
+service failed, whereas exit code 2 (tampered baseline or I/O failure) triggers
+unit failure and alerting.
+.PP
+Initialize the system baseline before enabling the timer:
+.PP
+.nf
+.RS
+sudo hashwatch init /etc /usr/bin /usr/sbin
+sudo systemctl enable --now hashwatch.timer
+journalctl -u hashwatch
+.RE
+.fi
+.SH SEE ALSO
+.BR systemctl (1),
+.BR journalctl (1),
+.BR systemd.service (5),
+.BR systemd.timer (5)

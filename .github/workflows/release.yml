@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build Release Artifacts & Debian Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Debian packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debhelper devscripts lintian
+
+      - name: Build release binary
+        run: cargo build --release --locked -p hashwatch-cli
+
+      - name: Package binary tarball
+        run: |
+          mkdir -p dist
+          cp target/release/hashwatch dist/hashwatch-linux-x86_64
+          tar -C target/release -czf "dist/hashwatch-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz" hashwatch
+
+      - name: Build Debian package
+        run: |
+          VERSION=$(dpkg-parsechangelog -S Version | sed 's/-.*//')
+          cargo vendor
+          mkdir -p .cargo
+          cat <<'EOF' > .cargo/config.toml
+          [source.crates-io]
+          replace-with = "vendored-sources"
+
+          [source.vendored-sources]
+          directory = "vendor"
+          EOF
+          tar --exclude='./.git' --exclude='./debian' --exclude='./target' \
+            -czf "../hashwatch_${VERSION}.orig.tar.gz" .
+          chmod +x debian/rules
+          dpkg-buildpackage -us -uc
+          cp ../hashwatch_*.deb dist/
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Upload GitHub Release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

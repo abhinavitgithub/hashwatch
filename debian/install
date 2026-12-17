@@ -1,0 +1,3 @@
+target/release/hashwatch usr/bin
+packaging/systemd/hashwatch.service lib/systemd/system
+packaging/systemd/hashwatch.timer lib/systemd/system

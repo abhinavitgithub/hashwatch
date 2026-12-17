@@ -1,0 +1,15 @@
+[package]
+name = "hashwatch-py"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[lib]
+name = "hashwatch"
+crate-type = ["cdylib"]
+
+[dependencies]
+globset = "0.4.22"
+hashwatch-core = { path = "../../crates/hashwatch-core" }
+pyo3 = { version = "0.28", features = ["extension-module"] }
