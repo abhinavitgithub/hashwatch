@@ -7,7 +7,9 @@ use rusqlite::{Connection, params};
 use tempfile::TempDir;
 
 fn hashwatch_cmd() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_hashwatch"))
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_hashwatch"));
+    cmd.env_remove("JOURNAL_STREAM");
+    cmd
 }
 
 fn write_file(path: &Path, content: &[u8]) {
