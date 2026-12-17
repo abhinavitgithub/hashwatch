@@ -19,3 +19,5 @@ examples/c/main
 examples/c/main.exe
 examples/c/main.obj
 examples/c/hashwatch_core.dll
+
+data/
