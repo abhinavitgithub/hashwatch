@@ -115,4 +115,4 @@ jobs:
       - name: Verify package contents and run lintian
         run: |
           dpkg-deb -c ../hashwatch_*.deb
-          lintian --no-tag-display-limit --fail-on error ../hashwatch_*.deb
+          lintian --tag-display-limit 0 --fail-on error ../hashwatch_*.deb
