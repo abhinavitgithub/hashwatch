@@ -110,7 +110,7 @@ jobs:
           chmod +x debian/rules
 
       - name: Build .deb package
-        run: dpkg-buildpackage -us -uc -d
+        run: dpkg-buildpackage -us -uc -d -b
 
       - name: Verify package contents and run lintian
         run: |
